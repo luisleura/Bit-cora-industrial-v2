@@ -1,0 +1,1 @@
+# Bit-cora-industrial-v2
