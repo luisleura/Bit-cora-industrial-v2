@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14243a">
+<title>Bitácora Industrial</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#172337;--muted:#66758a;--line:#dce3ec;--blue:#1769aa;--blue2:#e8f2fb;--green:#16834a;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#14243a;color:#fff;padding:18px 16px 15px;position:sticky;top:0;z-index:5}
+header .sub{color:#c4d2e2;font-size:12px;margin-top:3px}
+main{max-width:760px;margin:auto;padding:14px 12px 40px}
+nav{display:flex;gap:8px;margin:12px 0;overflow:auto}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 14px;white-space:nowrap;color:var(--ink);font-weight:650}
+.tab.active{background:var(--blue);color:white;border-color:var(--blue)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin:11px 0;box-shadow:0 2px 8px #162b4608}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:0 0 8px}
+p.note,.muted{color:var(--muted);font-size:13px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;color:var(--ink);font:inherit;min-height:44px}
+input[type=number]{font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:11px;padding:12px 14px;font:inherit;font-weight:700;background:var(--blue);color:white;min-height:44px}
+button.secondary{background:#e9eef5;color:#1e344d}
+button.ghost{background:white;color:var(--blue);border:1px solid var(--line)}
+button.danger{background:#fff0ef;color:var(--red);border:1px solid #ffd0cc}
+button:disabled{opacity:.5}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pill{font-size:12px;background:var(--blue2);color:#15558a;padding:5px 9px;border-radius:999px;font-weight:700}
+.fieldgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.field{background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:9px}
+.field label{margin:0 0 5px}
+.field input{padding:9px;min-height:40px}
+.progress{height:8px;background:#e5eaf0;border-radius:99px;overflow:hidden;margin:9px 0}
+.progress span{display:block;height:100%;background:var(--green);width:0}
+.hidden{display:none!important}
+.listitem{padding:11px 0;border-bottom:1px solid var(--line)}
+.listitem:last-child{border:0}
+.small{font-size:12px;color:var(--muted)}
+.status{padding:10px;border-radius:10px;background:#f1f7fc;color:#285578;font-size:13px;margin-top:9px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:20px}
+@media(max-width:420px){.grid,.fieldgrid{grid-template-columns:1fr 1fr}.card{padding:13px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+</head>
+<body>
+<header>
+  <div style="font-size:20px;font-weight:800">⚙️ Bitácora Industrial</div>
+  <div class="sub">Prototipo · registros eléctricos, producción e inversores</div>
+</header>
+<main>
+<nav>
+ <button class="tab active" data-tab="electrico">Eléctrico</button>
+ <button class="tab" data-tab="produccion">Producción</button>
+ <button class="tab" data-tab="inversores">Inversores</button>
+ <button class="tab" data-tab="historial">Historial</button>
+</nav>
+
+<section id="electrico">
+ <div class="card">
+  <div class="row"><h2>Registro eléctrico</h2><span class="pill" id="eCounter">Equipo 1 de 18</span></div>
+  <label>Fecha</label><input id="eDate" type="date">
+  <label>Turno</label><select id="eShift"><option value="">Seleccionar turno</option><option>Primero</option><option>Segundo</option><option>Tercero</option><option>Otro</option></select>
+  <label>Equipo</label><select id="equipment"></select>
+  <div class="progress"><span id="eProgress"></span></div>
+  <div class="small" id="templateInfo"></div>
+ </div>
+ <div class="card">
+  <div class="row"><h2>Lecturas</h2><span class="pill" id="fieldCount">0 campos</span></div>
+  <div id="electricalFields" class="fieldgrid"></div>
+  <label>Observaciones (opcional)</label><textarea id="eNotes" rows="2" placeholder="Anomalías, condiciones, comentarios..."></textarea>
+  <div class="actions">
+   <button class="secondary" id="clearElectrical">Limpiar campos</button>
+   <button id="saveElectrical">Guardar equipo</button>
+  </div>
+  <div class="actions">
+   <button class="ghost" id="prevEquipment">← Anterior</button>
+   <button class="ghost" id="nextEquipment">Siguiente →</button>
+  </div>
+  <div class="status" id="eStatus">Selecciona un equipo e introduce sus lecturas. Los campos aceptan decimales.</div>
+ </div>
+ <div class="card">
+  <h3>Dictado por voz (prueba)</h3>
+  <p class="note">Puedes dictar el nombre de la variable y su valor. Ejemplo: “voltaje de armadura 420 punto 5”. El reconocimiento depende del navegador y del soporte de voz del teléfono.</p>
+  <div class="actions"><button id="startVoice">🎙️ Iniciar dictado</button><button class="secondary" id="stopVoice">Detener</button></div>
+  <div class="status" id="voiceStatus">Dictado detenido.</div>
+  <p class="small">Este prototipo no guarda automáticamente una lectura reconocida sin que la revises. Verifica siempre los valores antes de guardar.</p>
+ </div>
+</section>
+
+<section id="produccion" class="hidden">
+ <div class="card">
+  <h2>Registro de producción</h2>
+  <label>Fecha</label><input id="pDate" type="date">
+  <label>Turno</label><select id="pShift"><option value="">Seleccionar turno</option><option>Primero</option><option>Segundo</option><option>Tercero</option><option>Otro</option></select>
+  <label>Tipo de papel</label><input id="paperType" placeholder="Ej. Kraft, bond...">
+  <p class="note">Registro independiente del eléctrico. Velocidad para todos los puntos desde Fan Pump hasta Enrollador. Fan Pump en RPM; los demás en m/min.</p>
+ </div>
+ <div class="card">
+  <div class="row"><h2>Velocidades y tiros</h2><span class="pill">16 puntos</span></div>
+  <div id="productionFields"></div>
+  <div class="actions"><button id="saveProduction">Guardar producción</button></div>
+  <div class="status" id="pStatus">Completa los datos que tengas y guarda el registro.</div>
+ </div>
+</section>
+
+
+<section id="inversores" class="hidden">
+ <div class="card">
+  <div class="row"><h2>Registro de inversores</h2><span class="pill" id="iCounter">Motor 1 de 18</span></div>
+  <label>Fecha</label><input id="iDate" type="date">
+  <label>Turno</label><select id="iShift"><option value="">Seleccionar turno</option><option>Primero</option><option>Segundo</option><option>Tercero</option><option>Otro</option></select>
+  <label>Motor</label><select id="inverterMotor"></select>
+  <div class="progress"><span id="iProgress"></span></div>
+  <div class="small" id="iArea"></div>
+ </div>
+ <div class="card">
+  <div class="row"><h2>Lecturas del inversor</h2><span class="pill">4 variables</span></div>
+  <div id="inverterFields" class="fieldgrid"></div>
+  <label>Observaciones (opcional)</label><textarea id="iNotes" rows="2" placeholder="Anomalías, condiciones, comentarios..."></textarea>
+  <div class="actions">
+   <button id="saveInverter">Guardar motor y continuar</button>
+   <button class="secondary" id="saveInverterPending">Guardar como pendiente</button>
+  </div>
+  <div class="actions">
+   <button class="ghost" id="prevInverter">← Anterior</button>
+   <button class="ghost" id="nextInverter">Siguiente →</button>
+  </div>
+  <div class="status" id="iStatus">Registra los cuatro valores de cada motor. Los 18 motores se revisan en cada recorrido.</div>
+ </div>
+ <div class="card">
+  <h3>Avance del recorrido</h3>
+  <div id="inverterProgressList"></div>
+ </div>
+</section>
+
+<section id="historial" class="hidden">
+ <div class="card">
+  <h2>Historial guardado</h2>
+  <p class="note">Los registros se almacenan en este navegador. Descarga el Excel usando la plantilla original de planta. Los equipos básicos y Enrollador usan sus cuatro variables; las secciones usan las variables múltiples.</p>
+  <div class="actions">
+   <button id="exportExcel">Descargar Excel (formato de planta)</button>
+   <button class="secondary" id="exportCsv">Exportar CSV</button>
+   <button class="secondary" id="exportJson">Copia de seguridad JSON</button>
+  </div>
+  <label>Filtrar por tipo</label><select id="historyFilter"><option value="all">Todos</option><option value="electrical">Eléctricos</option><option value="production">Producción</option><option value="inverter">Inversores</option></select>
+  <div id="historyList"></div>
+  <div class="actions"><button class="danger" id="deleteAll">Borrar todos los registros</button></div>
+ </div>
+</section>
+<footer>Prototipo local. Haz copias de seguridad periódicas. No sustituye procedimientos de seguridad ni instrumentos calibrados.</footer>
+</main>
+<script>
+const PLANT_TEMPLATE_B64 = "UEsDBBQABgAIAAAAIQCq91ikeQEAABQGAAATAAgCW0NvbnRlbnRfVHlwZXNdLnhtbCCiBAIooAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADMVMluwjAQvVfqP0S+VsRApaqqCBy6HFsk6AeYeEIsEtvyDBT+vhOzqKpYhEBqL4lie94yE7/eYFlXyQICGmcz0UnbIgGbO23sNBOf47fWo0iQlNWqchYysQIUg/7tTW+88oAJV1vMREnkn6TEvIRaYeo8WN4pXKgV8WeYSq/ymZqC7LbbDzJ3lsBSixoM0e+9QKHmFSWvS15eK5kYK5Ln9bmGKhPK+8rkilioXFj9i6TlisLkoF0+rxk6RR9AaSwBqK5SHwwzhhEQsTEUci9ngArPI924SrkyCsPSeLxj6wcYmp3DrjZ1HzyOYDQkQxXoXdXsXS4r+eXCbOLcLD0Ocm5rYovSWhm71X2EPx5GGV+dKwtp/EXgM3V0/4mO+z/SQXznQMbn5SOJMCcGgLSqAK/9G0bQU8ylCqBHxLd5enUBP7GP6eCIGQbnkVMswPld2EZGU93yDASBDOxCY9/l2zFyBF7cdmgyVoPewy1jpve/AQAA//8DAFBLAwQUAAYACAAAACEAtVUwI/QAAABMAgAACwAIAl9yZWxzLy5yZWxzIKIEAiigAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKySTU/DMAyG70j8h8j31d2QEEJLd0FIuyFUfoBJ3A+1jaMkG92/JxwQVBqDA0d/vX78ytvdPI3qyCH24jSsixIUOyO2d62Gl/pxdQcqJnKWRnGs4cQRdtX11faZR0p5KHa9jyqruKihS8nfI0bT8USxEM8uVxoJE6UchhY9mYFaxk1Z3mL4rgHVQlPtrYawtzeg6pPPm3/XlqbpDT+IOUzs0pkVyHNiZ9mufMhsIfX5GlVTaDlpsGKecjoieV9kbMDzRJu/E/18LU6cyFIiNBL4Ms9HxyWg9X9atDTxy515xDcJw6vI8MmCix+o3gEAAP//AwBQSwMEFAAGAAgAAAAhAGDCfxbuAwAA9QkAAA8AAAB4bC93b3JrYm9vay54bWysVm1P4zgQ/n7S/Yco303sxGnaiLLKq64SbypduJWQkElc6iMvPcehZdH+9xunTSmwOvXYQ8Wp7fHjZ2aemfT4y7osjCcuG1FXY5McYdPgVVbnonoYm19nKRqaRqNYlbOirvjYfOaN+eXk99+OV7V8vK/rRwMAqmZsLpRa+pbVZAtesuaoXvIKdua1LJmCqXywmqXkLG8WnKuysGyMB1bJRGVuEHx5CEY9n4uMx3XWlrxSGxDJC6aAfrMQy6ZHK7ND4EomH9slyupyCRD3ohDquQM1jTLzJw9VLdl9AW6viWusJXwG8E8wDHZ/E2x9uKoUmaybeq6OANrakP7gP8EWIW9CsP4Yg8OQqCX5k9A53LGSg0+yGuywBq9gBP8yGgFpdVrxIXifRHN33Gzz5HguCn69ka7BlstzVupMFaZRsEYluVA8H5seTOsVf7Mg22XYigJ2HTywXdM62cn5Uho5n7O2UDMQcg8/Nm1sOxhrSxBGUCguK6Z4VFcKdLj161c112FHixoUbkz5362QHAoL9AW+wsgyn903l0wtjFYWYzPyb7824P5t0Yrm6K+WSf79NubNo6qXt3vqZB9L4T/ok2XaaQu83jDbfH8fASAo/V6Dl0oa8H0Sn0IertgTZAVyn2+LdgJhJ85dlUmf3L3YaWS7XjxCwzQdIjqMPTSiaYoiQtIwHaYJjtMf4Iwc+FnNWrXYJlxDj00K2f2wdcbW/Q7BfivyVxovePuH9PPd0O/90A7r1nYt+Kp5lYaeGusbUeX1amwiYoNTz2+nq27zRuRqoSXjOWCyWfuDi4cFMCYEU1hkmRJPfMbuwUy7YGueY/PFc5xBMgwIcmk0QjRxAxQ6NEGeSwM6SIN0RLyOn7VHsGupQLR7GlVXBmcXs4tpcgXNW/fbLuamIX19iZzkRLu4bz45v06mV+9OOHsn7PcnrpPTi2gSB/GbS+jeEacTTk8uY0UGxaUfHZsRwfZIW/C1Om1U9wRdCwgCoTjw8IginDguaGJkoyF1bBTR2E5cL4mT0NWa0C8e//9ov115+f0bTbNcMKlmkmWP8B6c8nnIGhBxFzUL+O6TDd1hiB2gSFOSIkpGGIXhgCI3Th3XI3GUuJ2AN2S1+/NPNr+h1Z3mTLXQGHRP6Oa+HtPt6m5xvlnYquFNvfvTWMd9e/rfDK/A+4IfaJxeH2gYnZ/Nzg60PU1mdzfpocbBWRgHh9sH02nwbZb82V9h/TSg7xMeEzrCThIgx4kool7qQe/CLnKoRyOXhgnBUKK9OotV9vS5fNvU6hUZ7f8+2TZAnX8N7m9/vBkNV9st3VN0z+6UqseuvnZoJ/8AAAD//wMAUEsDBBQABgAIAAAAIQDeCf0oAgEAANQDAAAaAAgBeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHMgogQBKKAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC8k89qwzAMxu+DvYPRfXGSbmWUOr2MQa9b9wAmUeLQxDaW9idvP5NDukDJLqEXgyT8fT/Qp/3hp+/EFwZqnVWQJSkItKWrWtso+Di9PjyDINa20p2zqGBAgkNxf7d/w05z/ESm9SSiiiUFhtnvpKTSYK8pcR5tnNQu9JpjGRrpdXnWDco8Tbcy/NWAYqYpjpWCcKw2IE6Dj87/a7u6bkt8ceVnj5avWMhvF85kEDmK6tAgK5haJMfJJonEIK/D5DeGyZdgshvDZEsw2zVhyOiA1TuHmEK6rGrWXoJ5WhWGhy6GfgoMjfWS/eOa9hxPCS/uYynHd9qHnN1i8QsAAP//AwBQSwMEFAAGAAgAAAAhAOtFVxDfBwAAdSMAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWykmm1zqlYQx993pt+B4X1UwIfoxHSiiM+K7b3ta4IYmahYIA+3nX737nkADrs00XTm5pr8+LOse5Zlzznc/fJ+PGivQZyE0amvG7WGrgUnP9qGp6e+/v2bc3Ora0nqnbbeIToFff1HkOi/3P/8091bFD8n+yBINbBwSvr6Pk3PvXo98ffB0Utq0Tk4wZFdFB+9FP6Mn+rJOQ68LT/peKibjUa7fvTCky4s9OJLbES7XegHduS/HINTKozEwcFLwf9kH56TzNrRv8Tc0YufX843fnQ8g4nH8BCmP7hRXTv6venTKYq9xwN873ej6fnaewz/TPixsstwTq50DP04SqJdWgPLdeEz/frderfu+bkl+v0vMmM063HwGrIBLEyZX3PJaOW2zMKY9UVj7dwYC1fcewm3ff1vw7Gdh0F3cPPgWM5Ns22PbgZdw7npjjrth5HdHBlN4x/9/o7niRvf3529p+C3IP1+dmNtF6bfIhcA5Kpev7+r56ptCAnBgqDFwa6vPxi9jdllEq74PQzeEuV3jaXvYxQ9swNTcKvBrhgcAp8lkubBx2swDA6Hvj4xunAL/Mmtst/zq7JTMw9U+w5PeXD20UuCYXT4I9yme/AXbq1tsPNeDumv0dskCJ/2KdAWhIblVm/7ww4SH5IanKmZLXYdPzqA0/C/dgzZ3QlJ6b3zzzdp06o1zVbn1gC99hgkqRMym7rmvyRpdMyuLG0JKzCw3Ap8FlaMZqN9hQ0YT24DPnMbFzsArvKT4TM7uV0zb1tG6wIX6iImfFBtL/Xu7+LoTYNbB750cvZYITJ6RkfXRHBrHbhKug/950EkIlMRbAvG3mc2HpiRvt6EDxAngF/vzfZd/RWG2ZeagdSYPKjsrCEhNiEjQhxCxoRMCJkSMiNkTsiCkCUhK0LWhLiEbFRSh6HIxwPSqzQe1UmeBZ6p+7rZyYM6kAQeP8VQtMpDMazSNMsau0pjlTWjCk0HaZwqO2bZzrhKY5Q1kypNo6yZVmiMblkzq9LcljXzKk2nrFlUaVDKL6s0aCxWVRo0FusqDYqzW6VBcd5IDdTlPDeMIs6lNIQKdUUaMjWkISR1YRgNzkBo+NOHF40hBjYGIwwcDMYYTDCYYjDDYI7BAoMlBisM1hi4GGxkiHj5K0W6eVWkmRpFGmX4QEiUQGNgC9DMi8YIKxwMxhhMMJhiMMNgjsECgyUGKwzWGLgYbGSEaKDhiXZFSjM1CjQqEwMpKR5oGNgCiJ6EPfJGWOFgMBagGL0JBlMMZhjMMVhgsMRghcEaAxeDjQBWg3d26iOsfVWgmRoFGtXagZQUgcbAFkAJNFY4GIwFUAKNwRSDGQZzbHSBwRKfssJgjYGLwUaAikBDu3ZFRjM1CjTu0YREKR0Y2AIopQMrHAzGGEwwmGIww2COwQKDJQYrDNYYuBhsZIRo6WCTebVJ/rgpY2oUaPTUH0hJkdEY2AIoGY0VDgZjAZSMxmCKwQyDOQYLDJYYrDBYY+BisBGgIqPZlPHyQDM1CjRqnQZSUgQaA1sAJdBY4WAwFkAJNAZTDGYYzLHRBQZLfMoKgzUGLgYbASoCzWbVV0Say1GoUQc6kBqlehBiS6LUD6JxCBkTMiFkSsiMkDkhC0KWhKwIWRPiErLJIkaLicHmfpcnOZej0KPGfpBplLm1mGAWs21bapREJ2c5hIwlUXKdkCkhM0LmhCwIWRKyImRNiEvIRpKqrGczoCtCLydMpXkNXtaQGiX0mNiGIGroscaRmmLAxpKooRdnFWRKNDNC5sTygpAlOWtFyJoQl5CNJFWhZxOg/7/QJKdR8JHPNPFE05CaosgMKbIzpA4KOdGhJ44pmlA0pWhG0ZyiBUVLilYUrSlyKdpkqE26doNNnL48QLDqmi0osnnBFfeYnEZAS1AsWOEJAFvthSe9xVeRxeoBRbZETTojMVgLfYVPso0vbrQBt9DX4UDuZQf1GsMqDWr8bKmxxCq8Omtii6+5jzAWH/eYXP3ZkosUFauDQ0JsSSwoLUX8i5luaanCYH1bFsbPXZQNqlo9LfLkkq2gUj4FKZy2+WVh9EsuFqseZRdZx3O5i7LpKrlI+hrZRCkuCqK6KDWXRNFUW69Po8jVuPPCXa4U3RYuSqK4KMlFUWQreZdHkauxi3jGI0WW4qJoUYp72s40anW3ivJeXidXH+UQxS/tW5jyMVy6IPFciCzleSLPs4qHh50htUJY/7G4aqrPwmt9LyqtqVbszxNJLIxZaqG18AIAN1kutBJVVFW28XVFlsilrg8XibnJvq5ULEkuqk+mWuY/D0he5YvKR+oTNwkBUdJWLsdcUo1gY+aaCMn1hw+rETdZdkicdlmErqrgZlUFJ7VHiNTaI2v6RRFC9fprt7Es4x/fxrJEq7exRKV7FtcbsVUu9kyPQfzEt7cTzY9e2JYz2wPNabaF3uqxXgRuVHzEbPaGcD9VHIFtd9ESFJeAHfw4PKXrM39HQ9tHcfhXdEq9wxA2u4M4gN13yBR4ByUN/TIE+2zzf+nFT+Ep0Q7BLtsc12Kxfc53yrU0OrNNc7bX+xilsPGd/bWH900CWK9u1CCkuyiCy4k/pGV4reDlrCVwWXihoAtRBN/AKf42SV8/wGsvcOwcQFXOnbbPIewQm91mt90xu3DFzHFyIO6x9x3i6VYEJH9h5v5fAAAA//8DAFBLAwQUAAYACAAAACEAYs0duUUGAABdGgAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbJxZWY+jOBB+X2n/A+K9wxmOKOlRQ7pDP6x2teczTZwOaq4F+prV/vctGxt8ZFEaaWbIfFUu85WrzIfZfvsoC+0NtV1eVzvdWpm6hqqsPubV807/4/eHm0DXuj6tjmlRV2inf6JO/3b74w/b97p96c4I9RpEqLqdfu77ZmMYXXZGZdqt6gZVYDnVbZn28N/22eiaFqVHMqgsDNs0PaNM80ofImzaa2LUp1OeoX2dvZao6ocgLSrSHu6/O+dNx6KV2TXhyrR9eW1usrpsIMRTXuT9Jwmqa2W2eXyu6jZ9KoD3h+WmmfbRwh8b/jpsGoIrM5V51tZdfepXENkY7lmlHxqhkWZjJJX/VWEs12jRW44XcAplL7slaz3GsqdgzsJg3hgMp6vdvObHnf6Pbe4dP3LublwnDm9cb2/f3IV2dHN3bwdh5Jqmc2f+q99ujzmsMGaltei00++sTWKFunG7JQX0Z47eO+63huvxqa5fsOER5jEhRIcKlOHK0FK4vKEYFcVOj10o6b9JUPgJAY0xIv+bRX8gFfxLqz2lHYrr4q/82J+hVaBTjuiUvhb9r/V7gvLncw/oGpjiUtkcP/eoy6BG4VZW9hrPk9UFBIV/tTLHzQY1ln6Q6/sQE9L0hLr+IceRdC177fq6ZPPRCMNYWB0yFq50bLiyXNODia4NAZOREHClISx3FazXrhf410eBXJIocGVR/JVvmaHzhSAwHQkCVxYk+Codj8aA63Qja990rC/kxKdB4DrdiGuv/eArUWDLJHTgSqPYPpfZmWW1WDrxj4nGdStrDPVFinmf9unttq3fNdhVoJS6JsV7tLWBe7pcn1CY2PcOO+90h1QbBqIBgLRCUXbQVG+37nprvEGrZHRMrLo4geiyv+ASii73FyYyRZeHCy6W6HK44GKLLskFF2d0MSBpY+agvfjMDR2+wpU9n0Q8bqd7JFvSDUaDzfKJ0Vn709RkAeLRPiXc8aVsUh9rXKV7itgj8qAgBwVJeEQgDpvCIuJ4HCMupT0abCNxz5OqaLTPEKc+HHGKcMQV5KAgCY8IxPGzgeuVq1ccj2PEpRWNBttIfC0TH+0zxKkPR5wiHHEFOShIwiMCcajpRcTxOEbcFVc0GmyMeGBK7RyP9hni1IcjThGOuIIcFCThEYE47GyLiONxjLi0IUaDbVxxW0pMPNpniFMfjjhFOOIKclCQhEcE4vCQW0Qcj2PEpVKOBttEXNr84tE+Q5z6TI+ge4pwxBXkoCAJjwjE8SvNkh7H4xhxaUeOBtu0uckrPtpniFMfjjhFOOIKclCQhEcE4uFC4ngcIy492KPBNhIP5B4f7TPEqQ9HnCIccQU5KEjCIwJxLNYXLTkZyKhLgiWiRsbdsySHeHLgxJNUGXvmxDU6gzj6KnRQoUSAxAxIIvDqB5vF1BJWfpa0uhG1jikIpb6IJ4e5FAxzgC9+S8Kq856N41NAvSbooHolAiSmYKmaswQ5J+s5ap2qQO6AyWEuBVSKkRdSmgJV07FQfApUVUe9AvJuy8tZa6msIwNHQSsLO2qFDHAElUK4IO9cpReoE58FVeCx+fgsqBJP8BILYanIw29lk66XZR61immQtsv4opOSBqrS+DSoco+F4tOgCj7BS0zDUsmHDzmmNMiij1rHfvDkF5zJYa4fVN3HxvFbgqr8VK9EgMQULBV/Fq/+LFn+UeuYAlNphgsCUG0GVQGywHwKVA2oeiUCJKZgqQzEdT5VgSwEqXV66ZE2jXhymBEGzIl/MKhikHnxjaDKQcFLTMFSQWhRpRUML/qyJmRm+qrvu7Ianhy4TpAyuWdOnDpiEF8GqjBUvRIBEnOwVBvCmSwuA4hMBIIsD5mZHXd4yoZ4jUBkUfgNUZWIzIuvA1UkCl5DDoYD4OHMrGnzqv+5Id8TtHPd5t/rqk+LGE5yUYvgYJnUYpM+o5/S9jmvOq1Ap+GQ1/Fs23R923XN0HVDkCvtcCoMB8Cqra8bfDTsuwGcUbqhB4e3YWjjp9ZT3cO57/8Yz/AJBYFCMlf8KHsdBrD3n+oa7vKyEaQVvuvfUP/aaMALCJGvJju9gM87XZY2SOcI75t8p7t2CHfm2yHss/CRqM+ztFAM7Qaf67ePR5IZY/wwdPsfAAAA//8DAFBLAwQUAAYACAAAACEAl1kkq+kEAADlEQAAGAAAAHhsL3dvcmtzaGVldHMvc2hlZXQzLnhtbJxYW4/qNhB+r9T/EOUdck8IAo4WsqseqVWrnl6eTTBgbRKnjvd2qv73ji+A49AqOdLuwk4+f/5mbM94svr0XlfOK2Ydoc3aDea+6+CmpAfSnNbu7789zRau03HUHFBFG7x2P3Dnftp8/93qjbLn7owxd4Ch6dbumfN26XldecY16ua0xQ08OVJWIw7/spPXtQyjgxxUV17o+6lXI9K4imHJxnDQ45GUuKDlS40brkgYrhAH/d2ZtN2FrS7H0NWIPb+0s5LWLVDsSUX4hyR1nbpcfj41lKF9BX6/BzEqnXcGPyH8RpdppH0wU01KRjt65HNg9pTmofu5l3uovDIN/R9FE8Qew69ELOCNKvw2SUFy5QpvZNE3kqVXMhEutnwhh7X79y4uto9ZnMz8xWMxi7cP4eyheIxmT1kRPPhZlPtb/x93szoQWGHhlcPwce0+BMsiyF1vs5Ib6A+C3zrju8PR/guucMkxTBK4Dqftj/jId7iqYHDmOmLD7il9FiM/A8aHOTo5QsyBSk5esUI/ge/dX3JW+Aozetcpze+X6Z/kFv+FOXvU4R2t/iQHfgYNcJQO+IheKv4rffsBk9OZgzWBUIi9tDx8FLgrYRODlHmYiHlKWgEp/HVqIk4jbEL0Lj/fNGc2D2I/BbSzxx1/IoLRdcqXjtP6Mq9mUhzgiuSIIQCaI5lngZ9HGZD8z0B4KgfCpx6YzcNFEiQjZveUIzJqBeJos2L0zYH9DVq7FolsESxB0f1AQAQE9kGA124ISwdedrBar5ssWHmvsAalxmwVJo6lz2LUbmAptEVG2AMhVzVimUerEWCQnZtqQkuNwsTRTc3AUmhLKveVqQbOyHg1Arx2IzM2cW6pUZjUEJz4fcjuDsSKcKEgIWzm6yokN7978YQVHe+BAK/d2PQgiSwPFAYOkjgbcnW1RZ0WYSmUpa8vvvL09MFWHq9PgG19iaVPYQKZI5Q+bZGrKy2F5oEyeotfel8fLNV4fQJs68ssfQpj6tMWQ5/mGaMP1mq8PgG29S0sfQpj6tMWQ5/mGaNPXFVGn2cBtvXZJ0hhTH0DS6F5xuiD3DFenwBb+lLr+G4VxtQ3sBSaZ4w+UbEmpGeBthUO8rMCmRLlLJBJjTXWpniUyGk1RCd/M82kdtoOFKgncmAqNGqcyEmlBSYeRtLOhRrUE6lrkhlJTTUqkpMqTqAKQS9hp7dEK5PdVoN6ItU4w1RcqEaJnFRUgjtVJbWztgb1ROq6YkZSU40SOamyiCvg4ODcSoKO5LC26HG9SE6oLnDgppzuO/UlteuLpISjbBTAi8mM5IQSE0yqMRJtpyC7yGhQT+Sg8BQXqlHLPanQBHcqTWpXGg3qidS1xozkhGIjbqpmMlfNx1zc+vmZlM9bqnqHO3fwCO7a+gquq0fv1mtXITnT2k2Ma9rQJHo3sesT0ZpdrvOJfRFSjZZqGVpGGv5zKxt750wZ+UobjqoddEyYqSYProUtOuGfEDuRpnMq6PdEM5X5izQN4iCLwnARxRnkRKa6r7vPoFOUo+KFHwVxnkJ/leehSFJ7yqGv+o+HZ3iXgeEG6s/NUWGSLyBzHCkFlfcfatVfMH9pHfALHJKvL9ZuSxlniHDX8LdoCezwMAdhWZjD6sHLGk5KVA0esKXor9nnQyB7i+sLms2/AAAA//8DAFBLAwQUAAYACAAAACEAkwlHQMEHAAATIgAAEwAAAHhsL3RoZW1lL3RoZW1lMS54bWzsWs2PG7cVvwfI/0DMXdbM6HthOdCnN/bueuGVXeRISZSGXs5wQFK7KxQBCufUS4ECadFLgd56KIoGaIAGueSPMWAjTf+IPHJGmuGKir3+QJJidy8z1O89/ua9x/fekHP3k6uYoQsiJOVJ1wvu+B4iyYzPabLsek8m40rbQ1LhZI4ZT0jXWxPpfXLv44/u4gMVkZggkE/kAe56kVLpQbUqZzCM5R2ekgR+W3ARYwW3YlmdC3wJemNWDX2/WY0xTTyU4BjUTkAGzQl6tFjQGfHubdSPGMyRKKkHZkycaeUklylh5+eBRsi1HDCBLjDrejDTnF9OyJXyEMNSwQ9dzzd/XvXe3So+yIWY2iNbkhubv1wuF5ifh2ZOsZxuJ/VHYbsebPUbAFO7uFFb/2/1GQCezeBJMy5lnUGj6bfDHFsCZZcO3Z1WULPxJf21Hc5Bp9kP65Z+A8r013efcdwZDRsW3oAyfGMH3/PDfqdm4Q0owzd38PVRrxWOLLwBRYwm57voZqvdbuboLWTB2aET3mk2/dYwhxcoiIZtdOkpFjxR+2Itxs+4GANAAxlWNEFqnZIFnkEc91LFJRpSmTK89lCKEy5h2A+DAEKv7ofbf2NxfEBwSVrzAiZyZ0jzQXImaKq63gPQ6pUgL7/55sXzr188/8+LL7548fxf6IguI5WpsuQOcbIsy/3w9z/+76+/Q//9999++PJPbrws41/98/evvv3up9TDUitM8fLPX736+quXf/nD9//40qG9J/C0DJ/QmEh0Qi7RYx7DAxpT2PzJVNxMYhJhakngCHQ7VI9UZAFP1pi5cH1im/CpgCzjAt5fPbO4nkVipahj5odRbAGPOWd9LpwGeKjnKll4skqW7snFqox7jPGFa+4BTiwHj1YppFfqUjmIiEXzlOFE4SVJiEL6N35OiOPpPqPUsusxnQku+UKhzyjqY+o0yYROrUAqhA5pDH5ZuwiCqy3bHD9Ffc5cTz0kFzYSlgVmDvITwiwz3scrhWOXygmOWdngR1hFLpJnazEr40ZSgaeXhHE0mhMpXTKPBDxvyekPMSQ2p9uP2Tq2kULRc5fOI8x5GTnk54MIx6mTM02iMvZTeQ4hitEpVy74MbdXiL4HP+Bkr7ufUmK5+/WJ4AkkuDKlIkD0Lyvh8OV9wu31uGYLTFxZpidiK7v2BHVGR3+1tEL7iBCGL/GcEPTkUweDPk8tmxekH0SQVQ6JK7AeYDtW9X1CJEGmr9lNkUdUWiF7RpZ8D5/j9bXEs8ZJjMU+zSfgdSt0pwIWo+M5H7HZeRl4QqEBhHhxGuWRBB2l4B7t03oaYat26Xvpjte1sPz3JmsM1uWzm65LkCE3loHE/sa2mWBmTVAEzARTdORKtyBiub8Q0XXViK2ccgt70RZugMbI6ndimryu+TnBQvDLn6f3+WBdj1vxu/Q7+/LK4bUuZx/uV9jbDPEqOSVQTnYT121rc9vaeP/3rc2+tXzb0Nw2NLcNjesV7IM0NEUPA+1NsdVjNn7ivfs+C8rYmVozciTN1o+E15r5GAbNnpTZmNzuA6YRXOrngQks3FJgI4MEV7+hKjqLcAr7Q4HZ8VzKXPVSopRL2DYyw2ZHlVzTbTafVvExn2fbnWZ/yc9MKLEqxv0GbDxl47BVpTJ0s5UPan4b6obt0my1bgho2ZuQKE1mk6g5SLQ2g68hoXfO3g+LjoNFW6vfuGrHFEBt6xV470bwtt71GvWMEezIQY8+137KXL3xrnbOe/X0PmOycgTA1uKupzua697H00+XhdobeNoiYZyShZVNwvjKNHgygrfhPDrL++4/FXA39XWncKlFT5tisxoKGq32h/C1TiLXcgNLypmCJegS1ngIi85DM5x2vQXsG8NlnELwSP3uhdkSjl9mSmQr/m1SSyqkGmIZZRY3WSfzT0wVEYjRuOvp59+GA0tMEsnIdWDp/lLJhXrB/dLIgddtL5PFgsxU2e+lEW3p7BZSfJYsnL8a8bcHa0m+AnefRfNLNGUr8RhDiDVagfbunEo4PggyV88pnIdtM1kRf9cqU579rUOuIh9jlkY4LynlbJ7BTUHZ0jF3WxuU7vJnBoPumnC61BX2ncvu62u1tlxRHztF0bTSii6b7mz64ap8iVVRRS1WWe6+nnM7m2QHgeosE+9e+0vUisksaprxbh7WSTsftam9x46gVH2ae+y2LRJOS7xt6Qe561GrK8SmsTSBb47Oy2fbfPoMkscQThFXLDvtZgncmdYyPRXGt1M+X+eXTGaJJvO5bkqzVP6YLBCdX3W90NU55ofHeTfAEkCbnhdW2FbQ2e3ZgrrY5aLZgt0KZ23stX7VFt5KbI5Zt8Jma9FFW11tTtR1r25m1g7LntqkYWMpuNq1Ihz/Cwytc3aYm+VeyDNXKu+04QqtBO16v/UbvfogbAwqfrsxqtRrdb/SbvRqlV6jUQtGjcAf9sPPgZ6K4qCRffswhtMgts6/gDDjO19BxJsDrzszHle5+bqharxvvoIIQusriOyLBjTRHzl44EigFY6CetgLB5XBMGhW6uGwWWm3ar3KIGwOwx4U7ea497mHLgw46A+H43EjrDQHgKv7vUal168NKs32qB+Og1F96AM4Lz9X8Bajc25uC7g0vO79CAAA//8DAFBLAwQUAAYACAAAACEA9ZM0l4kFAACzMgAADQAAAHhsL3N0eWxlcy54bWzkW1tvozgUfl9p/wPiPeVSyE0ho6ZtpJFmRyu1K82rQ0xijcEROG0yq/3vc8wlgWEJhAZINHkJNsb+zsXnZph82rlUesN+QJhnydqdKkvYs9mSeCtL/ud13hvKUsCRt0SUediS9ziQP03//GMS8D3FL2uMuQRTeIElrznfjBUlsNfYRcEd22AP7jjMdxGHpr9Sgo2P0TIQD7lU0VW1r7iIeHI0w9i1q0ziIv/7dtOzmbtBnCwIJXwfziVLrj3+vPKYjxYUoO40A9nSTuv7urTzk0XC3tw6LrF9FjCH38G8CnMcYuM83JEyUpB9nAlmrjeTZiqqnqF959ecyVB8/EaE+OTpxGEeDySbbT1uyX0AKlgw/u6xd28uboGE41HTSfBDekMUejRZmU5sRpkvcRAdcC7s8ZCLoxEPG84C6SvyffYuxjrIJXQf3dNFRyjyeLBLQACiUxFgIkjTyUKManNB0vaCgsJOFj2wNRRFw3JsabFQdwJQHkLpQZ8NobrQMZ3AxufY9+bQkOLr1/0GFNcDGxXpXjiuZPTKR3tNN6s/EDBKlgLF6jG9XXRZ4kTsuJ56Z4xGo6ExMNSBYer9UCSLeDTxlniHl7AxjXDJFBVit1RBXAGADggGA038BsPRvVjpHAAhDuD8gvlL8AqJLdFMIDvqm04odjhM65PVWvxzthGLMM7BdE4nS4JWzENUmIDkifST4E7Ac1gyX4PlTwzPr7wRS8QrVBofYgmhVBoOkBPElcZHxHVO24HNjYB28ZJs3SoiiYSegCh5rileZzXwSsBUhJFX146YWBHvb7YdS4RxZcam+r5tyZSWALoSY1rXUXRMXeO6eWH6GtfOji1nw2HMjVF3tnbejN+rFujGES8E0Dam9EVEut+cYxQNwdXOkbytO3f5Z8gEoNoisuTkElKA+DIKmKOGCKTTs0Vzp6Y19VrzSjvnsMC5qDSoLcRPS2izoftZmC+I0kHUfqBk5blYZEWi5ICSprRmPvkBNIvSgw33MVRmoP7EiZ3qESTvnErMguTryKwcLJEiHkF1BhLkfALkERbQXSQJoFOkiDn9yJMMzO2K5BTIErlkQHYpJeBfwtf706p0jZBPK5ao+V1GFco2ZIqL9SCd0HwQS9ua3zi5bRhJ8xoshvTuo80r3oV6eIZZr2oxSxj5Ec9yIQiVHN61seksPKnNfytWXwResTdtJIA4W++Mm3ZDGc8JDM3Ghlk3dI3OXhyVZcLZapBPOK2isGLw2zDnDBcnyosfywIytjrH43bj/iLRw0l6w/viwnwcdZvkFWU8OViXC3M/lIlm4wVodZkhF6Y1JflikXWuYeq0G3QEGniya3VeRTFL3qV0WPTozu/VNH5FmWuJo/6ISylLg4oS3g4hpXQvY+ZOuIgaGX2Dlr0uz7WcHe+kqJIJsGtGq23UHIq2/xWb1SLIkJHdWhoDFZ9bg6y1xuYzanqZ3VZiAC6XzrZTHTthlouMfD6QO+n96qyQsw+XXuG8nLBGtNuMUT67jpSKHTJafIN1h2by5YtVhOtnxxcTallw0kapLTyahsPo1Il35rz7cHItiRfKLfmr+B6AphzVYksovD77P2fdMOdydzw9V8W7rFy82x+eqx9WAbO1xA7aUv56uGnJx+u/wvcaIRmNR/1N3hgPp7Dk4/UX8Tar1hdrwGnFlwBeP4V/aesTS/73eTYYPT3P9d5QnQ17xj02eyNz9tQzjcfZ09N8pOrq43+pLww+8H1B+EEEHANrxjig8BWCHxMbg3859llyqhHBD98rBthp7CO9rz6Ymtqb36taz+ijYW/Yvzd7c1PTn/rG7NmcmynsZs3vEFRF06IvGgR4c8yJiynxElklEkr3gpCgeYIIJZGEcvzaZPoTAAD//wMAUEsDBBQABgAIAAAAIQA9dW+prgIAAMsJAAAUAAAAeGwvc2hhcmVkU3RyaW5ncy54bWyUVsuO0zAU3SPxD1dhMyxopjMwQNV25KauxiIvnMeCnZV6ppEaJ9jpaPgrJP4Afgy3GYpkJ9Jk2Xt8fB8597jz26dqD49cqrIWC2c6uXSAi6LeluJh4WTp5t0nB1TLxJbta8EXzg+unNvl61dzpVrQXKEWzq5tm5nrqmLHK6YmdcOFRu5rWbFW/5QPrmokZ1u147yt9u7V5eWNW7FSOFDUB9HqvNPPDhxE+f3AvS7y8cZZzlW5nLfLHPtwIZvq7Wzutsu5e4x2CNn4a7iGCzQAXQ1D014of74w99b2lSdQXzkM6kt7QYJoMBkq9IQNVHrCBkrVmDUQLGS937NtLc1RfWCQJEDE/aQfSQ6Nhbwf5HRIH+d6kNMhfZyrQc4JmfRxpoOcDunjpLyChBfmALTiip0ZTPmembENE9AcqsaMB1EaUZzAGoOPIKUoTAKSkCiEa/PompIcwypakRBpBerN29dFuWVbqNhTWTHYctD7I1lR/vkl3pp0rS4zhILYDNE4sEq0Q0dRWgI6arx3zeyT2LdiXXcxxWGi5xDRkPh+ZJai4RhR5On5WL1QjKyhU+xlOPQIAri4+2aPBPuRR9ZorWHduIV7EaUEhynW4w5iC05xEGOK0ozq7/H7p2cdiFYJpvmpXJxYxaEVJV5vL2/gJAuTkWQBCUmSUmsuOQSQWx8cVnYQf81IbM+ViZbp5beUXMrajGXiqLkhfVvfVZuvcfZo/TPVsEI/CdrbFZeP3FnCcWtmYN5bvZR+2kQz+0CqWHKhGDDVlFJ3zl9Ie/aAF54+uwyXZS1HkbQBjSGdPXA8aWSms0OPyXQ27zGk8/sxnjSyp/PrNiZTRxqZ6f8La+t8g707ZC1PjOIeq3yWL/onX9v2ojCFNc0sK18h74sBuPrP2PIvAAAA//8DAFBLAwQUAAYACAAAACEAO20yS8EAAABCAQAAIwAAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQxLnhtbC5yZWxzhI/BisIwFEX3A/5DeHuT1oUMQ1M3IrhV5wNi+toG25eQ9xT9e7McZcDl5XDP5Tab+zypG2YOkSzUugKF5GMXaLDwe9otv0GxOOrcFAktPJBh0y6+mgNOTkqJx5BYFQuxhVEk/RjDfsTZsY4JqZA+5tlJiXkwyfmLG9Csqmpt8l8HtC9Ote8s5H1Xgzo9Uln+7I59Hzxuo7/OSPLPhEk5kGA+okg5yEXt8oBiQet39p5rfQ4Epm3My/P2CQAA//8DAFBLAwQUAAYACAAAACEAE8QsE8IAAABCAQAAIwAAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQyLnhtbC5yZWxzhI/BasMwEETvhfyD2HskO4dQiiVfSiHXJv0ARV7bovZKaLcl+fvo2IRCjsNj3jBdf1kX9YuFYyILrW5AIYU0RJosfJ0+tq+gWDwNfkmEFq7I0LvNS/eJi5da4jlmVtVCbGEWyW/GcJhx9axTRqpkTGX1UmOZTPbh209odk2zN+WvA9ydUx0GC+UwtKBO11yXn7vTOMaA7yn8rEjyz4TJJZJgOaJIPchV7cuEYkHrR/aYd/ocCYzrzN1zdwMAAP//AwBQSwMEFAAGAAgAAAAhADShCZLCAAAAQgEAACMAAAB4bC93b3Jrc2hlZXRzL19yZWxzL3NoZWV0My54bWwucmVsc4SPwWrDMBBE74H8g9h7JCeFUoLlXEIg1zb9AFVeyyL2Smi3pfn76libQo/DY94w7el7ntQXFo6JLOx1AwrJpz5SsPB+u+xeQLE46t2UCC08kOHUbTftK05OaonHmFlVC7GFUSQfjWE/4uxYp4xUyZDK7KTGEkx2/u4CmkPTPJvy2wHdwqmuvYVy7fegbo9cl/93p2GIHs/Jf85I8seEySWSYHlDkXqQq9qVgGJB6zVb5yf9EQlM15rF8+4HAAD//wMAUEsDBBQABgAIAAAAIQBEofcsigEAAOQEAAAnAAAAeGwvcHJpbnRlclNldHRpbmdzL3ByaW50ZXJTZXR0aW5nczEuYmlu7JPdStxAFMf/2RURodAH8GLxXti164qXcSdqJB/bJNteB3eUgTgTshPwA6GP4E2fxzfwCXwC6Tuk/2Rb6IUUinghdA7nI2fO/OZMJjnBDAMEyLGERIVTWsuMB03fZkqq6mYHmGBIGSDsohEAZ62//oSNtekDej04eN40Gwv6dadpHPqm6dMGHXXF46JXDufX+tb3qIJBw3Hsp+M/0cKP5tu4d370t/D4/evJ37b90J7l9a39J7zjN/Av93/P4jTMTtvjfsQ35xZ7mGKf/8UR/SfqDlw+tbkdjHFObSOXVmCXkUcRrD6gjJkXGNG6uCPR12VtD5WGW1uTykKeWSReKoIAc60quWyjWV7KKlU3EoGXZV6CuFJS29wqozGLkyxx/QyhXKg8uy5lx0Iil6aou5LJcChmPjEXMq4tN/xc54Wy14hMdZkXmJrCVKFZSIRGGwhzVl+SH81LdsrJIrcScQRRl4W8QhRHHlag350jtXlZKH1BpJZv+mVskf5lLMKX7vAnAAAA//8DAFBLAwQUAAYACAAAACEARKH3LIoBAADkBAAAJwAAAHhsL3ByaW50ZXJTZXR0aW5ncy9wcmludGVyU2V0dGluZ3MyLmJpbuyT3UrcQBTH/9kVEaHQB/Bi8V7YteuKl3EnaiQf2yTbXgd3lIE4E7IT8AOhj+BNn8c38Al8Auk7pP9kW+iFFIp4IXQO5yNnzvzmTCY5wQwDBMixhESFU1rLjAdN32ZKqupmB5hgSBkg7KIRAGetv/6EjbXpA3o9OHjeNBsL+nWnaRz6punTBh11xeOiVw7n1/rW96iCQcNx7KfjP9HCj+bbuHd+9Lfw+P3ryd+2/dCe5fWt/Se84zfwL/d/z+I0zE7b437EN+cWe5hin//FEf0n6g5cPrW5HYxxTm0jl1Zgl5FHEaw+oIyZFxjRurgj0ddlbQ+Vhltbk8pCnlkkXiqCAHOtKrlso1leyipVNxKBl2VegrhSUtvcKqMxi5Mscf0MoVyoPLsuZcdCIpemqLuSyXAoZj4xFzKuLTf8XOeFsteITHWZF5iawlShWUiERhsIc1Zfkh/NS3bKySK3EnEEUZeFvEIURx5WoN+dI7V5WSh9QaSWb/plbJH+ZSzCl+7wJwAAAP//AwBQSwMEFAAGAAgAAAAhAFs28M+DAQAA5AQAACcAAAB4bC9wcmludGVyU2V0dGluZ3MvcHJpbnRlclNldHRpbmdzMy5iaW7sk01Kw0AUx/+xRUQQPEAXxb1QNVZcxk7USL5MUl2HdiwD6UxIJ+AHgkfoxvN4A0/gCcQ7xJdUwYUIIi4E5/E+5s2b33wlxwjRhYsUM3AUOCGrKWNDkq8zOaloRrvoo0fShddEWwCMdmv5CSvtwQOWDBh4XlUrY/LLRlXV/apqkXUb6oJHk37YjLf5tV8iZRRU1I6c2PyIZo4/3MDceGl18Hh/fvzVsmv1WX6+tX/CH76B77z/nIpjLzmpj7uOO+MGuxhgj/6LQ/I7pJuwqFfnNmHigrSOLLIM2xTZJIyq90lMyjNskbVwS0RH5qU+EBJWqVXMMz7SiOyYuS6GUhR8VkdhmvMiFtccrp0kdoSgEFzqVAslEQZREllOAo+PRZpc5bxhIeIzlZVNSb/XY6FDmAkPSk0LnpZpJvQVfFVM0wwDlanCU2MOT0kFpkbllPj+MKed0mCWao7AByvzjF/CD3wbC9D7zhHrNM+EnBBS8l/9MjpEPzOZ99kbvgIAAP//AwBQSwMEFAAGAAgAAAAhAO1Zb+5fAQAAmgIAABEACAFkb2NQcm9wcy9jb3JlLnhtbCCiBAEooAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAISSXUvDMBiF7wX/Q8l9m2Tdh4auA5VdbTCwongXkndbsE1Lkrnt35t+rHYqeNmecx7OeUmyOBV58AnGqlLPEY0ICkCLUiq9m6OXbBneocA6riXPSw1zdAaLFuntTSIqJkoDG1NWYJwCG3iStkxUc7R3rmIYW7GHgtvIO7QXt6UpuPOfZocrLj74DvCIkCkuwHHJHcc1MKx6IuqQUvTI6mDyBiAFhhwK0M5iGlH87XVgCvtnoFEGzkK5c+U3dXWHbClasXefrOqNx+MxOsZNDd+f4rf16rmZGipd30oAShMpmDDAXWnS1UHZYAUHwxM8+F2fMOfWrf21twrkw/nK+Vu9BDZGaQcyHZHRNCT3YUwyOmGUMjp+T3CXu5h8kWZ32wZk4JewdvdFeY0fn7Il6ngzj6x5ZMxI7Hk/8vWyFlh0vf8jUhqO4ozOWDxlEzIgXgBpU/r6NaVfAAAA//8DAFBLAwQUAAYACAAAACEAXfHmYqoBAABYAwAAEAAIAWRvY1Byb3BzL2FwcC54bWwgogQBKKAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACck8Fu2zAMhu8D+g6G7o3cZiiGQFZRJClSoF2C2s2dk+lEmywJkmIke5s9y15scoy69tZediP5Uz8+ihK7PdYqadB5aXRGriYpSVALU0q9y8hLcX/5hSQ+gC5BGY0ZOaEnt/ziE9s4Y9EFiT6JFtpnZB+CnVHqxR5r8JMo66hUxtUQYup21FSVFLgw4lCjDvQ6TW8oHgPqEstL2xuSznHWhP81LY1o+fy2ONkIzNmdtUoKCHFK/iSFM95UIVkeBSpGhyKLdDmKg5PhxFNGhynLBSicR2NegfLI6FuBrRDaS9uAdJ6zJswaFMG4xMuf8dquSfINPLY4GWnASdAhYrVtXXKOlfXB8ZX5Dj4pMRG/fylxUIbR2Ndp53B4ZBjLz3x6bojBuLE16HiiMCYtZFDo19UGXHgHfDoEPzN02B3O07pYPy/zIWCP+vB1u3zOP5S3y8f1/GFxtxgfH5H+xTY3tQV9iiP00aPUP/yLLcwCAr5uZVxk+R4clnGR/db6AlvFhTjVmsz3oHdYvvb8K7RvaNt9FH51M0mnaXwegxqjb1+C/wEAAP//AwBQSwECLQAUAAYACAAAACEAqvdYpHkBAAAUBgAAEwAAAAAAAAAAAAAAAAAAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQItABQABgAIAAAAIQC1VTAj9AAAAEwCAAALAAAAAAAAAAAAAAAAALIDAABfcmVscy8ucmVsc1BLAQItABQABgAIAAAAIQBgwn8W7gMAAPUJAAAPAAAAAAAAAAAAAAAAANcGAAB4bC93b3JrYm9vay54bWxQSwECLQAUAAYACAAAACEA3gn9KAIBAADUAwAAGgAAAAAAAAAAAAAAAADyCgAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHNQSwECLQAUAAYACAAAACEA60VXEN8HAAB1IwAAGAAAAAAAAAAAAAAAAAA0DQAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsBAi0AFAAGAAgAAAAhAGLNHblFBgAAXRoAABgAAAAAAAAAAAAAAAAASRUAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbFBLAQItABQABgAIAAAAIQCXWSSr6QQAAOURAAAYAAAAAAAAAAAAAAAAAMQbAAB4bC93b3Jrc2hlZXRzL3NoZWV0My54bWxQSwECLQAUAAYACAAAACEAkwlHQMEHAAATIgAAEwAAAAAAAAAAAAAAAADjIAAAeGwvdGhlbWUvdGhlbWUxLnhtbFBLAQItABQABgAIAAAAIQD1kzSXiQUAALMyAAANAAAAAAAAAAAAAAAAANUoAAB4bC9zdHlsZXMueG1sUEsBAi0AFAAGAAgAAAAhAD11b6muAgAAywkAABQAAAAAAAAAAAAAAAAAiS4AAHhsL3NoYXJlZFN0cmluZ3MueG1sUEsBAi0AFAAGAAgAAAAhADttMkvBAAAAQgEAACMAAAAAAAAAAAAAAAAAaTEAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQxLnhtbC5yZWxzUEsBAi0AFAAGAAgAAAAhABPELBPCAAAAQgEAACMAAAAAAAAAAAAAAAAAazIAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQyLnhtbC5yZWxzUEsBAi0AFAAGAAgAAAAhADShCZLCAAAAQgEAACMAAAAAAAAAAAAAAAAAbjMAAHhsL3dvcmtzaGVldHMvX3JlbHMvc2hlZXQzLnhtbC5yZWxzUEsBAi0AFAAGAAgAAAAhAESh9yyKAQAA5AQAACcAAAAAAAAAAAAAAAAAcTQAAHhsL3ByaW50ZXJTZXR0aW5ncy9wcmludGVyU2V0dGluZ3MxLmJpblBLAQItABQABgAIAAAAIQBEofcsigEAAOQEAAAnAAAAAAAAAAAAAAAAAEA2AAB4bC9wcmludGVyU2V0dGluZ3MvcHJpbnRlclNldHRpbmdzMi5iaW5QSwECLQAUAAYACAAAACEAWzbwz4MBAADkBAAAJwAAAAAAAAAAAAAAAAAPOAAAeGwvcHJpbnRlclNldHRpbmdzL3ByaW50ZXJTZXR0aW5nczMuYmluUEsBAi0AFAAGAAgAAAAhAO1Zb+5fAQAAmgIAABEAAAAAAAAAAAAAAAAA1zkAAGRvY1Byb3BzL2NvcmUueG1sUEsBAi0AFAAGAAgAAAAhAF3x5mKqAQAAWAMAABAAAAAAAAAAAAAAAAAAbTwAAGRvY1Byb3BzL2FwcC54bWxQSwUGAAAAABIAEgD+BAAATT8AAAAA";
+const equipment = [
+ {name:"Fan Pump",type:"basic"},
+ {name:"Tela",type:"basic"},
+ {name:"Couch",type:"basic"},
+ {name:"Prensa aspirante",type:"basic"},
+ {name:"TEM SEC",type:"basic"},
+ {name:"Primera sección – Secadores superiores",type:"multi"},
+ {name:"Primera sección – Secadores inferiores",type:"multi"},
+ {name:"Segunda sección – Secadores superiores",type:"multi"},
+ {name:"Segunda sección – Secadores inferiores",type:"multi"},
+ {name:"Tercera sección – Secadores superiores",type:"third"},
+ {name:"Tercera sección – Secadores inferiores",type:"third"},
+ {name:"Cuarta sección – Secadores superiores",type:"multi"},
+ {name:"Cuarta sección – Secadores inferiores",type:"multi"},
+ {name:"Quinta sección – Secadores superiores",type:"multi"},
+ {name:"Quinta sección – Secadores inferiores",type:"multi"},
+ {name:"Enrollador",type:"basic"},
+ {name:"Bobina – Front Drum / Back Drum",type:"bobina"},
+ {name:"Prensa tornillo",type:"basic"}
+];
+const basicFields=["Voltaje de armadura (V)","Corriente de armadura (A)","Voltaje de campo (V)","Corriente de campo (A)"];
+const multiFields=["Voltaje de armadura (V)","Corriente de armadura 1 (A)","Corriente de armadura 2 (A)","Corriente de armadura 3 (A)","Voltaje de campo 1 (V)","Voltaje de campo 2 (V)","Voltaje de campo 3 (V)","Corriente de campo 1 (A)","Corriente de campo 2 (A)","Corriente de campo 3 (A)"];
+const thirdFields=["Voltaje de armadura (V)","Corriente de armadura 1 (A)","Corriente de armadura 2 (A)","Voltaje de campo 1 (V)","Voltaje de campo 2 (V)","Corriente de campo 1 (A)","Corriente de campo 2 (A)"];
+const bobinaFields=["Voltaje de armadura (V)","Corriente de armadura (A)","Voltaje de campo (V)","Corriente de campo (A)"];
+const productionPoints=["Fan Pump","Tela","Couch","Prensa aspirante","TEM SEC","Primera sección – Secadores superiores","Primera sección – Secadores inferiores","Segunda sección – Secadores superiores","Segunda sección – Secadores inferiores","Tercera sección – Secadores superiores","Tercera sección – Secadores inferiores","Cuarta sección – Secadores superiores","Cuarta sección – Secadores inferiores","Quinta sección – Secadores superiores","Quinta sección – Secadores inferiores","Enrollador"];
+const inverterMotors = [
+ {no:1,id:"3573",area:"Preparación"},{no:2,id:"3566",area:"Preparación"},
+ {no:3,id:"3556",area:"Preparación"},{no:4,id:"3800",area:"Preparación"},
+ {no:5,id:"3524",area:"Preparación"},{no:6,id:"3521",area:"Preparación"},
+ {no:7,id:"3564",area:"Preparación"},{no:8,id:"3580",area:"Preparación"},
+ {no:9,id:"3619",area:"Fabricación"},{no:10,id:"3697",area:"Fabricación"},
+ {no:11,id:"3610",area:"Fabricación"},{no:12,id:"V M V",area:"Fabricación"},
+ {no:13,id:"V B V",area:"Fabricación"},{no:14,id:"3663",area:"Fabricación"},
+ {no:15,id:"3607",area:"Fabricación"},{no:16,id:"3552",area:"Preparación"},
+ {no:17,id:"3741",area:"Suministro"},{no:18,id:"3568",area:"Preparación"}
+];
+const inverterFieldsDef=["Frecuencia (Hz)","Velocidad (RPM)","Corriente (A)","Temperatura (°C)"];
+let inverterIndex=0, inverterDraft={};
+const tensionPoints=new Set(["TEM SEC","Primera sección – Secadores inferiores","Segunda sección – Secadores inferiores","Tercera sección – Secadores inferiores","Cuarta sección – Secadores inferiores","Quinta sección – Secadores inferiores","Enrollador"]);
+let currentIndex=0, electricalDraft={}, productionDraft={}, recognition=null;
+let records=JSON.parse(localStorage.getItem("bi_records")||"[]");
+const $=id=>document.getElementById(id);
+const today=new Date().toISOString().slice(0,10);
+$("eDate").value=today;$("pDate").value=today;$("iDate").value=today;
+equipment.forEach((e,i)=>{let o=document.createElement("option");o.value=i;o.textContent=`${String(i+1).padStart(2,"0")} · ${e.name}`;$("equipment").append(o)});
+inverterMotors.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${String(m.no).padStart(2,"0")} · ${m.id} · ${m.area}`;$("inverterMotor").append(o)});
+function inverterRecordFor(index){return records.find(r=>r.kind==="inverter"&&r.date===$("iDate").value&&r.shift===$("iShift").value&&r.motorNo===inverterMotors[index].no)}
+function renderInverter(){
+ const m=inverterMotors[inverterIndex];$("inverterMotor").value=inverterIndex;
+ $("iCounter").textContent=`Motor ${m.no} de 18`;
+ $("iProgress").style.width=((inverterIndex+1)/18*100)+"%";
+ $("iArea").textContent=`Área: ${m.area} · Identificación: ${m.id}`;
+ const prior=inverterRecordFor(inverterIndex), saved=inverterDraft[inverterIndex]||(prior?prior.values:{});
+ const c=$("inverterFields");c.innerHTML="";
+ inverterFieldsDef.forEach(f=>{const d=document.createElement("div");d.className="field";const l=document.createElement("label");l.textContent=f;d.append(l);const inp=document.createElement("input");inp.type="number";inp.step="any";inp.inputMode="decimal";inp.placeholder="0.0";inp.dataset.ifield=f;inp.value=saved?.[f]??"";inp.addEventListener("input",captureInverter);d.append(inp);c.append(d)});
+ $("iNotes").value=saved?._notes||"";
+ $("iStatus").textContent=prior?`Ya existe un registro para este motor en este recorrido (${prior.status==="pending"?"pendiente":"completo"}). Puedes actualizarlo.`:"Captura las cuatro lecturas.";
+ renderInverterProgress();
+}
+function captureInverter(){const d={};document.querySelectorAll("#inverterFields input").forEach(x=>d[x.dataset.ifield]=x.value);d._notes=$("iNotes").value;inverterDraft[inverterIndex]=d}
+function renderInverterProgress(){
+ const c=$("inverterProgressList");c.innerHTML="";
+ inverterMotors.forEach((m,i)=>{const r=inverterRecordFor(i);const div=document.createElement("div");div.className="row";div.style.padding="6px 0";const name=document.createElement("span");name.textContent=`${String(m.no).padStart(2,"0")} · ${m.id} · ${m.area}`;const st=document.createElement("span");st.className="pill";st.textContent=r?(r.status==="pending"?"Pendiente":"Completo"):"Sin capturar";div.append(name,st);c.append(div)});
+ const completed=inverterMotors.filter((m,i)=>{const r=inverterRecordFor(i);return r&&r.status==="complete"}).length;
+ const pending=inverterMotors.filter((m,i)=>{const r=inverterRecordFor(i);return r&&r.status==="pending"}).length;
+ const summary=document.createElement("p");summary.className="small";summary.textContent=`Completos: ${completed}/18 · Pendientes guardados: ${pending}/18`;c.append(summary);
+}
+function saveInverter(status){
+ captureInverter();const m=inverterMotors[inverterIndex],data=inverterDraft[inverterIndex]||{};
+ const vals=inverterFieldsDef.filter(f=>String(data[f]??"").trim()!=="");
+ if(status==="complete"&&vals.length!==4){$("iStatus").textContent=`Faltan ${4-vals.length} lecturas. Completa los cuatro campos o guarda como pendiente.`;return}
+ const existing=records.findIndex(r=>r.kind==="inverter"&&r.date===$("iDate").value&&r.shift===$("iShift").value&&r.motorNo===m.no);
+ const rec={kind:"inverter",date:$("iDate").value,shift:$("iShift").value,motorNo:m.no,motorId:m.id,area:m.area,equipment:`Motor ${m.no} · ${m.id}`,values:data,status,created:new Date().toISOString()};
+ if(existing>=0)records[existing]=rec;else records.push(rec);
+ persist();$("iStatus").textContent=status==="complete"?`Motor ${m.no} guardado. Avanzando al siguiente.`:`Motor ${m.no} guardado como pendiente.`;
+ renderHistory();renderInverterProgress();
+ if(status==="complete"&&inverterIndex<17){inverterIndex++;renderInverter()}
+}
+$("inverterMotor").addEventListener("change",e=>{captureInverter();inverterIndex=+e.target.value;renderInverter()});
+$("iNotes").addEventListener("input",captureInverter);
+$("saveInverter").onclick=()=>saveInverter("complete");
+$("saveInverterPending").onclick=()=>saveInverter("pending");
+$("prevInverter").onclick=()=>{captureInverter();inverterIndex=Math.max(0,inverterIndex-1);renderInverter()};
+$("nextInverter").onclick=()=>{captureInverter();inverterIndex=Math.min(17,inverterIndex+1);renderInverter()};
+
+function fieldsFor(eq){if(eq.type==="basic")return basicFields;if(eq.type==="multi")return multiFields;if(eq.type==="third")return thirdFields;return []}
+function renderElectrical(){
+ const eq=equipment[currentIndex];$("equipment").value=currentIndex;
+ $("eCounter").textContent=`Equipo ${currentIndex+1} de 18`;
+ $("eProgress").style.width=((currentIndex+1)/18*100)+"%";
+ $("templateInfo").textContent=eq.type==="basic"?"Plantilla de 4 variables":eq.type==="multi"?"Plantilla de 10 variables":eq.type==="third"?"Plantilla especial de tercera sección: 7 variables":"Dos motores independientes: Front Drum y Back Drum; 4 variables por motor.";
+ const container=$("electricalFields");container.innerHTML="";
+ const saved=electricalDraft[currentIndex]||{};
+ if(eq.type==="bobina"){
+  ["Front Drum","Back Drum"].forEach(motor=>{
+   const wrap=document.createElement("div");wrap.style.gridColumn="1/-1";wrap.innerHTML=`<h3 style="margin:12px 0 6px">${motor}</h3><div class="fieldgrid"></div>`;container.append(wrap);
+   const grid=wrap.querySelector(".fieldgrid");
+   bobinaFields.forEach(f=>grid.append(makeField(`${motor} · ${f}`,saved[`${motor} · ${f}`])));
+  });
+ }else fieldsFor(eq).forEach(f=>container.append(makeField(f,saved[f])));
+ $("fieldCount").textContent=eq.type==="bobina"?"8 campos":`${fieldsFor(eq).length} campos`;
+ $("eNotes").value=saved._notes||"";
+}
+function makeField(name,value=""){
+ const d=document.createElement("div");d.className="field";
+ const l=document.createElement("label");l.textContent=name;d.append(l);
+ const inp=document.createElement("input");inp.type="number";inp.step="any";inp.inputMode="decimal";inp.placeholder="0.0";inp.value=value??"";
+ inp.dataset.field=name;inp.addEventListener("input",captureElectrical);d.append(inp);return d;
+}
+function captureElectrical(){
+ const data={};document.querySelectorAll("#electricalFields input").forEach(i=>data[i.dataset.field]=i.value);
+ data._notes=$("eNotes").value;electricalDraft[currentIndex]=data;
+}
+$("eNotes").addEventListener("input",captureElectrical);
+$("equipment").addEventListener("change",e=>{captureElectrical();currentIndex=+e.target.value;renderElectrical()});
+$("prevEquipment").onclick=()=>{captureElectrical();currentIndex=Math.max(0,currentIndex-1);renderElectrical()};
+$("nextEquipment").onclick=()=>{captureElectrical();currentIndex=Math.min(17,currentIndex+1);renderElectrical()};
+$("clearElectrical").onclick=()=>{if(confirm("¿Limpiar las lecturas visibles de este equipo?")){delete electricalDraft[currentIndex];renderElectrical()}};
+$("saveElectrical").onclick=()=>{
+ captureElectrical();const eq=equipment[currentIndex],data=electricalDraft[currentIndex]||{};
+ const required=eq.type==="bobina"?8:fieldsFor(eq).length;
+ const vals=Object.entries(data).filter(([k,v])=>!k.startsWith("_")&&v!=="");
+ if(vals.length!==required){$("eStatus").textContent=`Faltan ${required-vals.length} lecturas. Puedes guardar de todos modos solo cuando completes todos los campos.`;return}
+ records.push({kind:"electrical",date:$("eDate").value,shift:$("eShift").value,equipment:eq.name,values:data,created:new Date().toISOString()});
+ persist();$("eStatus").textContent=`Registro guardado: ${eq.name}. Puedes pasar al siguiente equipo.`;renderHistory();
+ if(currentIndex<17){currentIndex++;renderElectrical()}
+};
+function renderProduction(){
+ const c=$("productionFields");c.innerHTML="";
+ productionPoints.forEach((p,i)=>{
+  const box=document.createElement("div");box.className="listitem";
+  const isPump=i===0,hasTension=tensionPoints.has(p);
+  box.innerHTML=`<div class="row"><strong>${p}</strong><span class="pill">${isPump?"RPM":"m/min"}</span></div><div class="grid"><div><label>Velocidad (${isPump?"RPM":"m/min"})</label><input type="number" step="any" inputmode="decimal" placeholder="0.0" data-p="${i}" data-k="speed"></div>${hasTension?'<div><label>Tiro</label><input type="number" step="any" inputmode="decimal" placeholder="Ej. -2.5" data-p="'+i+'" data-k="tension"></div>':'<div class="muted" style="align-self:end;padding:10px 0">Sin registro de tiro</div>'}</div>`;
+  c.append(box);
+ });
+ // Restore current draft
+ document.querySelectorAll("#productionFields input").forEach(inp=>{
+  const key=inp.dataset.p+"_"+inp.dataset.k;inp.value=productionDraft[key]||"";
+  inp.addEventListener("input",()=>productionDraft[key]=inp.value);
+ });
+}
+$("saveProduction").onclick=()=>{
+ const values={};document.querySelectorAll("#productionFields input").forEach(i=>values[productionPoints[+i.dataset.p]+" · "+i.dataset.k]=i.value);
+ records.push({kind:"production",date:$("pDate").value,shift:$("pShift").value,paper:$("paperType").value,values,created:new Date().toISOString()});
+ persist();$("pStatus").textContent="Registro de producción guardado. Puedes consultarlo en Historial.";renderHistory();
+};
+function persist(){localStorage.setItem("bi_records",JSON.stringify(records))}
+function renderHistory(){
+ const c=$("historyList");c.innerHTML="";
+ const filter=$("historyFilter").value;const list=records.filter(r=>filter==="all"||r.kind===filter).slice().reverse();
+ if(!list.length){c.innerHTML='<p class="muted">Todavía no hay registros guardados.</p>';return}
+ list.forEach(r=>{
+  const d=document.createElement("div");d.className="listitem";
+  const title=r.kind==="electrical"?`Eléctrico · ${r.equipment}`:r.kind==="inverter"?`Inversor · Motor ${r.motorNo} · ${r.motorId}`:"Producción · "+(r.paper||"Tipo de papel no indicado");
+  d.innerHTML=`<div class="row"><strong>${title}</strong><span class="pill">${r.kind==="electrical"?"Eléctrico":r.kind==="inverter"?"Inversores":"Producción"}</span></div><div class="small">${r.date||"Sin fecha"} · ${r.shift||"Sin turno"} · ${new Date(r.created).toLocaleString("es-MX")}</div>`;
+  c.append(d);
+ });
+}
+$("historyFilter").onchange=renderHistory;
+function bytesToBase64(bytes){let binary="";const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));return btoa(binary)}
+function sendFileToAndroid(name,type,bytes){
+ if(window.AndroidBridge&&typeof AndroidBridge.saveFile==="function"){
+  AndroidBridge.saveFile(name,type,bytesToBase64(bytes));
+  return true;
+ }
+ return false;
+}
+function download(name,content,type){
+ const blob=new Blob([content],{type});
+ if(window.AndroidBridge&&typeof AndroidBridge.saveFile==="function"){
+  const reader=new FileReader();reader.onload=()=>{const data=String(reader.result).split(",")[1]||"";AndroidBridge.saveFile(name,type,data)};reader.onerror=()=>alert("No se pudo preparar el archivo para guardarlo.");reader.readAsDataURL(blob);return;
+ }
+ const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+function b64ToArrayBuffer(b64){
+ const binary=atob(b64),len=binary.length,bytes=new Uint8Array(len);
+ for(let i=0;i<len;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes.buffer;
+}
+function normText(v){return String(v??"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[–—]/g,"-").replace(/\s+/g," ")}
+function putNumber(sheet,cell,value){
+ if(value===undefined||value===null||String(value).trim()==="")return;
+ const n=Number(String(value).replace(",","."));
+ if(Number.isFinite(n))sheet.getCell(cell).value=n;
+}
+function exportPlantExcel(){
+ if(!window.ExcelJS){alert("No se pudo cargar el componente de Excel. Conéctate a internet e inténtalo de nuevo.");return}
+ const dated=records.filter(r=>r.date);
+ if(!dated.length){alert("Todavía no hay registros guardados para exportar.");return}
+ // Exporta un recorrido: la fecha y el turno del registro guardado más recientemente.
+ const latest=dated.slice().sort((a,b)=>String(b.created||"").localeCompare(String(a.created||"")))[0];
+ const date=latest.date;
+ const shiftRecord=dated.filter(r=>r.date===date&&String(r.shift||"").trim()!=="").slice().sort((a,b)=>String(b.created||"").localeCompare(String(a.created||"")))[0];
+ const shift=shiftRecord?(shiftRecord.shift||""):(latest.shift||"");
+ const batch=records.filter(r=>r.date===date&&((r.shift||"")===shift||String(r.shift||"").trim()===""));
+ (async()=>{
+  try{
+   const book=new ExcelJS.Workbook();
+   await book.xlsx.load(b64ToArrayBuffer(PLANT_TEMPLATE_B64));
+   const motors=book.getWorksheet("MOTORES");
+   const inverters=book.getWorksheet("INVERSORES");
+   const speeds=book.getWorksheet("VELOCIDADES");
+   if(!motors||!inverters||!speeds)throw new Error("La plantilla no contiene las tres hojas esperadas.");
+   // Hoja MOTORES: columnas B-Q.
+   const motorCols=new Map([
+    ["fan pump",2],["tela",3],["couch",4],["prensa aspirante",5],["tem sec",6],
+    ["primera seccion - secadores superiores",7],["primera seccion - secadores inferiores",8],
+    ["segunda seccion - secadores superiores",9],["segunda seccion - secadores inferiores",10],
+    ["tercera seccion - secadores superiores",11],["tercera seccion - secadores inferiores",12],
+    ["cuarta seccion - secadores superiores",13],["cuarta seccion - secadores inferiores",14],
+    ["quinta seccion - secadores superiores",15],["quinta seccion - secadores inferiores",16],
+    ["enrollador",17]
+   ]);
+   const baseRows={
+    "voltaje de armadura":3,"corriente de armadura":4,
+    "voltaje de campo":7,"corriente de campo":10
+   };
+   const basicEquipment=new Set(["fan pump","tela","couch","prensa aspirante","tem sec","enrollador"]);
+   const stdRows={
+    "voltaje de armadura":3,"corriente de armadura 1":4,"corriente de armadura 2":5,"corriente de armadura 3":6,
+    "voltaje de campo 1":7,"voltaje de campo 2":8,"voltaje de campo 3":9,
+    "corriente de campo 1":10,"corriente de campo 2":11,"corriente de campo 3":12
+   };
+   const bobinaRows={"voltaje de armadura":17,"corriente de armadura":18,"voltaje de campo":19,"corriente de campo":20};
+   for(const rec of batch.filter(r=>r.kind==="electrical")){
+    const eq=normText(rec.equipment),vals=rec.values||{};
+    if(eq.includes("bobina")){
+     for(const [key,val] of Object.entries(vals)){
+      const m=key.match(/^(Front Drum|Back Drum)\s*·\s*(.+)$/i);if(!m)continue;
+      const col=/front drum/i.test(m[1])?2:3,field=normText(m[2]).replace(/\s*\([^)]*\)/g,"");
+      const row=bobinaRows[field];if(row)putNumber(motors,motors.getCell(row,col).address,val);
+     }
+    }else if(eq.includes("prensa tornillo")){
+     for(const [key,val] of Object.entries(vals)){
+      const field=normText(key).replace(/\s*\([^)]*\)/g,"");
+      const row={"voltaje de armadura":25,"corriente de armadura":26,"voltaje de campo":27,"corriente de campo":28}[field];
+      if(row)putNumber(motors,`B${row}`,val);
+     }
+    }else{
+     const col=motorCols.get(eq);if(!col)continue;
+     for(const [key,val] of Object.entries(vals)){
+      if(key.startsWith("_"))continue;
+      const field=normText(key).replace(/\s*\([^)]*\)/g,"");
+      // Enrollador usa cuatro lecturas simples; las secciones regulares usan 10.
+      let row=basicEquipment.has(eq)?baseRows[field]:stdRows[field];
+      // Tercera sección: solo IARM 1-2, VFLD 1-2 e IFLD 1-2.
+      if(eq.startsWith("tercera seccion") && /(?:3)$/.test(field))row=null;
+      if(row)putNumber(motors,`${String.fromCharCode(64+col)}${row}`,val);
+     }
+    }
+   }
+   // Hoja VELOCIDADES: B = velocidad, C = tiro.
+   const prodRows=new Map([
+    ["fan pump",4],["tela",5],["couch",6],["prensa aspirante",7],["tem sec",8],
+    ["primera seccion - secadores inferiores",9],["primera seccion - secadores superiores",10],
+    ["segunda seccion - secadores inferiores",11],["segunda seccion - secadores superiores",12],
+    ["tercera seccion - secadores inferiores",13],["tercera seccion - secadores superiores",14],
+    ["cuarta seccion - secadores inferiores",15],["cuarta seccion - secadores superiores",16],
+    ["quinta seccion - secadores inferiores",17],["quinta seccion - secadores superiores",18],["enrollador",19]
+   ]);
+   const pRec=batch.filter(r=>r.kind==="production").slice(-1)[0];
+   if(pRec){
+    if(pRec.date)speeds.getCell("B1").value=new Date(pRec.date+"T12:00:00");
+    speeds.getCell("B2").value=pRec.paper||"";
+    for(const [key,val] of Object.entries(pRec.values||{})){
+     const parts=key.split(" · "),eq=normText(parts[0]),measure=normText(parts.slice(1).join(" · "));
+     const row=prodRows.get(eq);if(!row)continue;
+     if(measure==="speed")putNumber(speeds,`B${row}`,val);
+     if(measure==="tension")putNumber(speeds,`C${row}`,val);
+    }
+   }else{
+    if(date)speeds.getCell("B1").value=new Date(date+"T12:00:00");
+   }
+   // Hoja INVERSORES: las filas 2-19 ya contienen número, identificación y área de la plantilla.
+   for(const rec of batch.filter(r=>r.kind==="inverter")){
+    const row=Number(rec.motorNo)+1;if(row<2||row>19)continue;
+    const v=rec.values||{};
+    putNumber(inverters,`D${row}`,v["Frecuencia (Hz)"]);
+    putNumber(inverters,`E${row}`,v["Velocidad (RPM)"]);
+    putNumber(inverters,`F${row}`,v["Corriente (A)"]);
+    putNumber(inverters,`G${row}`,v["Temperatura (°C)"]);
+    if(v._notes)inverters.getCell(`H${row}`).value=v._notes;
+   }
+   const buffer=await book.xlsx.writeBuffer();
+   const fileName=`LECTURAS_M3_${date}_${shift||"Sin_turno"}.xlsx`;
+   const mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+   if(window.AndroidBridge&&typeof AndroidBridge.saveFile==="function"){
+    sendFileToAndroid(fileName,mime,new Uint8Array(buffer));
+   }else{
+    const blob=new Blob([buffer],{type:mime});
+    const a=document.createElement("a"),url=URL.createObjectURL(blob);
+    a.href=url;a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   }
+   alert(`Archivo preparado. Elige dónde guardarlo. Recorrido: ${date} · ${shift||"Sin turno"}.`);
+  }catch(err){console.error(err);alert("No se pudo generar el Excel: "+err.message)}
+ })();
+}
+$("exportExcel").onclick=exportPlantExcel;
+
+$("exportJson").onclick=()=>download("bitacora-industrial-respaldo.json",JSON.stringify(records,null,2),"application/json");
+$("exportCsv").onclick=()=>{
+ const rows=[["Tipo","Fecha","Turno","Área","Motor","Estado","Equipo/Tipo papel","Variable","Valor"]];
+ records.forEach(r=>Object.entries(r.values||{}).forEach(([k,v])=>{if(k!=="_notes")rows.push([r.kind,r.date||"",r.shift||"",r.area||"",r.motorNo||"",r.status||"",r.equipment||r.paper||"",k,v])}));
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ download("bitacora-industrial.csv","\ufeff"+csv,"text/csv;charset=utf-8");
+};
+$("deleteAll").onclick=()=>{if(confirm("¿Seguro que deseas borrar TODOS los registros guardados en este navegador? Esta acción no se puede deshacer.")){records=[];persist();renderHistory()}};
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));
+ ["electrico","produccion","inversores","historial"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));
+ if(b.dataset.tab==="historial")renderHistory();if(b.dataset.tab==="inversores")renderInverter();
+});
+function voiceFill(text){
+ const s=text.toLowerCase();
+ // Lightweight matching: only fill when a field label and a numeric value are present.
+ const inputs=[...document.querySelectorAll("#electricalFields input")];
+ let changed=0;
+ for(const inp of inputs){
+  const label=inp.dataset.field.toLowerCase().replace(/\s*\([^)]*\)/g,"");
+  const idx=s.indexOf(label.replace(/\s+\d+$/,""));
+  if(idx>=0){
+   const after=s.slice(idx+label.length);
+   const m=after.match(/(?:menos\s*)?(-?\s*\d+(?:[,.]\d+)?)/);
+   if(m){let val=m[1].replace(/\s/g,"").replace(",",".");if(after.includes("menos")&&!val.startsWith("-"))val="-"+val;inp.value=val;changed++}
+  }
+ }
+ captureElectrical();return changed;
+}
+$("startVoice").onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$("voiceStatus").textContent="Este navegador no ofrece reconocimiento de voz. Prueba Chrome y revisa los permisos de micrófono.";return}
+ if(recognition){try{recognition.stop()}catch(e){}}
+ recognition=new SR();recognition.lang="es-MX";recognition.continuous=true;recognition.interimResults=false;
+ recognition.onresult=e=>{let transcript="";for(let i=e.resultIndex;i<e.results.length;i++)transcript+=e.results[i][0].transcript+" ";$("voiceStatus").textContent="Escuché: "+transcript;const n=voiceFill(transcript);if(n)$("voiceStatus").textContent+=` · ${n} campo(s) detectado(s); revisa antes de guardar.`};
+ recognition.onerror=e=>$("voiceStatus").textContent="Error de voz: "+e.error;
+ recognition.onend=()=>$("voiceStatus").textContent+=" · Dictado finalizado.";
+ try{recognition.start();$("voiceStatus").textContent="Escuchando. Dicta el nombre de la variable y después el valor."}catch(e){$("voiceStatus").textContent="No se pudo iniciar el micrófono: "+e.message}
+};
+$("stopVoice").onclick=()=>{if(recognition)recognition.stop();$("voiceStatus").textContent="Dictado detenido."};
+renderElectrical();renderProduction();renderInverter();renderHistory();
+</script>
+</body></html>
